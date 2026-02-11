@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QWERTY => MIDI Piano - 61 Teclas</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+        }
+        
+        .white-key {
+            background: linear-gradient(180deg, #ffffff 0%, #f0f0f0 100%);
+            border: 1px solid #ccc;
+            border-radius: 0 0 6px 6px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3), inset 0 -4px 0 #d0d0d0;
+            transition: all 0.05s ease;
+        }
+        
+        .white-key:hover {
+            background: linear-gradient(180deg, #f8f8f8 0%, #e8e8e8 100%);
+        }
+        
+        .white-key.active {
+            background: linear-gradient(180deg, #4ade80 0%, #22c55e 100%);
+            box-shadow: 0 2px 3px rgba(0,0,0,0.3), inset 0 -2px 0 #16a34a;
+            transform: translateY(2px);
+        }
+        
+        .black-key {
+            background: linear-gradient(180deg, #2d2d2d 0%, #1a1a1a 100%);
+            border: 1px solid #000;
+            border-radius: 0 0 4px 4px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5), inset 0 -3px 0 #0a0a0a;
+            transition: all 0.05s ease;
+        }
+        
+        .black-key:hover {
+            background: linear-gradient(180deg, #3d3d3d 0%, #2a2a2a 100%);
+        }
+        
+        .black-key.active {
+            background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+            box-shadow: 0 2px 3px rgba(0,0,0,0.5), inset 0 -1px 0 #15803d;
+            transform: translateY(2px);
+        }
+        
+        .key-label {
+            font-size: 10px;
+            font-weight: 600;
+            pointer-events: none;
+        }
+        
+        .glow-effect {
+            box-shadow: 0 0 20px rgba(74, 222, 128, 0.5);
+        }
+        
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .piano-container {
+            background: linear-gradient(180deg, #2a2a2a 0%, #1a1a1a 100%);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1);
+        }
+        
+        .keyboard-hint {
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 11px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body class="text-white p-4">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <div class="text-center mb-6">
+            <h1 class="text-4xl font-bold bg-gradient-to-r from-green-400 to-blue-500 bg-clip-text text-transparent">
+                🎹 QWERTY => MIDI Piano By Lukas DEV
+            </h1>
+            <p class="text-gray-400 mt-2">61 Keys • Virtual Piano Layout • Web MIDI</p>
+        </div>
+        
+        <!-- Control Panel -->
+        <div class="bg-gray-800/50 backdrop-blur rounded-xl p-6 mb-6 border border-gray-700">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <!-- MIDI Status -->
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-gray-300">MIDI Status</label>
+                    <div class="flex items-center gap-3 bg-gray-900 rounded-lg p-3">
+                        <div id="midiStatus" class="status-dot bg-red-500"></div>
+                        <span id="midiStatusText" class="text-sm">Disconected</span>
+                    </div>
+                </div>
+                
+                <!-- MIDI Port Selection -->
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-gray-300">MIDI Out</label>
+                    <select id="midiPortSelect" class="w-full bg-gray-900 border border-gray-600 rounded-lg p-3 text-white focus:ring-2 focus:ring-green-500 focus:border-transparent">
+                        <option value="">Here you will put your port...</option>
+                    </select>
+                </div>
+                
+                <!-- Transposition -->
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-gray-300">Transposition</label>
+                    <div class="flex items-center gap-2">
+                        <button id="transposeDown" class="bg-gray-700 hover:bg-gray-600 px-4 py-3 rounded-lg transition font-bold">
+                            ▼
+                        </button>
+                        <div id="transposeValue" class="flex-1 bg-gray-900 rounded-lg p-3 text-center text-2xl font-bold text-green-400">
+                            0
+                        </div>
+                        <button id="transposeUp" class="bg-gray-700 hover:bg-gray-600 px-4 py-3 rounded-lg transition font-bold">
+                            ▲
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Velocity -->
+                <div class="space-y-2">
+                    <label class="text-sm font-medium text-gray-300">Velocity</label>
+                    <input type="range" id="velocitySlider" min="1" max="127" value="100" 
+                           class="w-full accent-green-500">
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <span>1</span>
+                        <span id="velocityValue" class="text-green-400 font-bold">100</span>
+                        <span>127</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Sustain Pedal Status -->
+            <div class="mt-4 flex items-center justify-center">
+                <div id="sustainIndicator" class="bg-green-500/20 border-2 border-green-500 rounded-xl px-8 py-4 flex items-center gap-4 transition-all duration-150">
+                    <div class="text-3xl">🎹</div>
+                    <div>
+                        <div class="text-sm text-gray-400">Sustain</div>
+                        <div id="sustainStatus" class="text-xl font-bold text-green-400">Enabled</div>
+                    </div>
+                    <div id="sustainDot" class="w-4 h-4 rounded-full bg-green-500 animate-pulse"></div>
+                </div>
+                <div class="ml-4 bg-gray-800 rounded-lg px-4 py-3 text-center">
+                    <div class="text-xs text-gray-500 mb-1">Hold to disable</div>
+                    <kbd class="bg-gray-700 px-3 py-1 rounded text-sm font-mono text-white">Space</kbd>
+                </div>
+                
+                <!-- Shift Toggle Indicator -->
+                <div id="shiftToggleIndicator" class="ml-4 bg-gray-500/20 border-2 border-gray-500 rounded-xl px-6 py-4 flex items-center gap-4 transition-all duration-150">
+                    <div class="text-2xl">⬆️</div>
+                    <div>
+                        <div class="text-sm text-gray-400">Shift Mode</div>
+                        <div id="shiftToggleStatus" class="text-xl font-bold text-gray-400">Disabled</div>
+                    </div>
+                    <div id="shiftToggleDot" class="w-4 h-4 rounded-full bg-gray-500"></div>
+                </div>
+                <div class="ml-4 bg-gray-800 rounded-lg px-4 py-3 text-center">
+                    <div class="text-xs text-gray-500 mb-1">Shift Toggle</div>
+                    <kbd class="bg-gray-700 px-3 py-1 rounded text-sm font-mono text-white">Enter</kbd>
+                </div>
+            </div>
+            
+            <!-- Current Note Display -->
+            <div class="mt-4 flex items-center justify-center gap-4">
+                <div class="bg-gray-900 rounded-lg px-6 py-3">
+                    <span class="text-gray-400 text-sm">Last Note:</span>
+                    <span id="currentNote" class="ml-2 text-xl font-bold text-green-400">-</span>
+                </div>
+                <div class="bg-gray-900 rounded-lg px-6 py-3">
+                    <span class="text-gray-400 text-sm">MIDI Note:</span>
+                    <span id="currentMidiNote" class="ml-2 text-xl font-bold text-blue-400">-</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Keyboard Mapping Guide -->
+        <div class="bg-gray-800/30 rounded-xl p-4 mb-6 border border-gray-700">
+            <h3 class="text-sm font-semibold text-gray-300 mb-3">📋 Key Mapping</h3>
+            <div class="grid gap-2 text-xs font-mono">
+                <div class="flex items-center gap-2">
+                    <span class="text-yellow-400">Line 1:</span>
+                    <div class="flex gap-1 flex-wrap">
+                        <span class="keyboard-hint">1</span><span class="keyboard-hint bg-gray-700">!</span>
+                        <span class="keyboard-hint">2</span><span class="keyboard-hint bg-gray-700">@</span>
+                        <span class="keyboard-hint">3</span><span class="keyboard-hint bg-orange-700/50" title="E# = F">#</span>
+                        <span class="keyboard-hint">4</span><span class="keyboard-hint bg-gray-700">$</span>
+                        <span class="keyboard-hint">5</span><span class="keyboard-hint bg-gray-700">%</span>
+                        <span class="keyboard-hint">6</span><span class="keyboard-hint bg-gray-700">^</span>
+                        <span class="keyboard-hint">7</span><span class="keyboard-hint bg-orange-700/50" title="B# = C">&</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-green-400">Line 2:</span>
+                    <div class="flex gap-1 flex-wrap">
+                        <span class="keyboard-hint">8</span><span class="keyboard-hint bg-gray-700">*</span>
+                        <span class="keyboard-hint">9</span><span class="keyboard-hint bg-gray-700">(</span>
+                        <span class="keyboard-hint">0</span><span class="keyboard-hint bg-orange-700/50" title="E# = F">)</span>
+                        <span class="keyboard-hint">q</span><span class="keyboard-hint bg-gray-700">Q</span>
+                        <span class="keyboard-hint">w</span><span class="keyboard-hint bg-gray-700">W</span>
+                        <span class="keyboard-hint">e</span><span class="keyboard-hint bg-gray-700">E</span>
+                        <span class="keyboard-hint">r</span><span class="keyboard-hint bg-orange-700/50" title="B# = C">R</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-blue-400">Line 3:</span>
+                    <div class="flex gap-1 flex-wrap">
+                        <span class="keyboard-hint">t</span><span class="keyboard-hint bg-gray-700">T</span>
+                        <span class="keyboard-hint">y</span><span class="keyboard-hint bg-gray-700">Y</span>
+                        <span class="keyboard-hint">u</span><span class="keyboard-hint bg-orange-700/50" title="E# = F">U</span>
+                        <span class="keyboard-hint">i</span><span class="keyboard-hint bg-gray-700">I</span>
+                        <span class="keyboard-hint">o</span><span class="keyboard-hint bg-gray-700">O</span>
+                        <span class="keyboard-hint">p</span><span class="keyboard-hint bg-gray-700">P</span>
+                        <span class="keyboard-hint">a</span><span class="keyboard-hint bg-orange-700/50" title="B# = C">A</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-purple-400">Line 4:</span>
+                    <div class="flex gap-1 flex-wrap">
+                        <span class="keyboard-hint">s</span><span class="keyboard-hint bg-gray-700">S</span>
+                        <span class="keyboard-hint">d</span><span class="keyboard-hint bg-gray-700">D</span>
+                        <span class="keyboard-hint">f</span><span class="keyboard-hint bg-orange-700/50" title="E# = F">F</span>
+                        <span class="keyboard-hint">g</span><span class="keyboard-hint bg-gray-700">G</span>
+                        <span class="keyboard-hint">h</span><span class="keyboard-hint bg-gray-700">H</span>
+                        <span class="keyboard-hint">j</span><span class="keyboard-hint bg-gray-700">J</span>
+                        <span class="keyboard-hint">k</span><span class="keyboard-hint bg-orange-700/50" title="B# = C">K</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-red-400">Line 5:</span>
+                    <div class="flex gap-1 flex-wrap">
+                        <span class="keyboard-hint">l</span><span class="keyboard-hint bg-gray-700">L</span>
+                        <span class="keyboard-hint">z</span><span class="keyboard-hint bg-gray-700">Z</span>
+                        <span class="keyboard-hint">x</span><span class="keyboard-hint bg-orange-700/50" title="E# = F">X</span>
+                        <span class="keyboard-hint">c</span><span class="keyboard-hint bg-gray-700">C</span>
+                        <span class="keyboard-hint">v</span><span class="keyboard-hint bg-gray-700">V</span>
+                        <span class="keyboard-hint">b</span><span class="keyboard-hint bg-gray-700">B</span>
+                        <span class="keyboard-hint">n</span><span class="keyboard-hint bg-orange-700/50" title="B# = C">N</span>
+                        <span class="keyboard-hint">m</span><span class="keyboard-hint bg-gray-700">M</span>
+                    </div>
+                </div>
+            </div>
+            <p class="text-gray-500 text-xs mt-2">🎵 White = Naturals | <span class="text-gray-400">Black</span> = Sharp | <span class="text-orange-400">Oranges</span> = E#→F / B#→C (Up 1 Semitone) | ↑↓ = Transpose | Space = Disable sustain | <span class="text-purple-400">ENTER = Toggle Shift</span></p>
+        </div>
+        
+        <!-- Visual Piano -->
+        <div class="piano-container mb-6 overflow-x-auto">
+            <div id="pianoKeyboard" class="flex justify-center min-w-max">
+                <!-- Piano keys will be generated by JavaScript -->
+            </div>
+        </div>
+        
+        <!-- Activity Log -->
+        <div class="bg-gray-800/30 rounded-xl p-4 border border-gray-700">
+            <h3 class="text-sm font-semibold text-gray-300 mb-2">📝 Logs</h3>
+            <div id="activityLog" class="h-24 overflow-y-auto bg-gray-900 rounded-lg p-3 text-xs font-mono text-gray-400">
+                <p>System Started. Wating a MIDI connection...</p>
+            </div>
+        </div>
+        
+        <!-- Footer -->
+        <div class="text-center mt-6 text-gray-500 text-sm">
+            <p>🎹 You can only use this program if you have a loopMIDI/LoopBe port. This program works with DAWs (Reaper, FL Studio) and MIDI piano games.</p>
+            <p class="text-xs mt-1">Use Chrome or Edge to get a full support to Web MIDI API</p>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // QWERTY MIDI Piano - 61 Keys
+        // Virtual Piano / Roblox Layout
+        // ============================================
+
+        // MIDI Configuration
+        let midiAccess = null;
+        let midiOutput = null;
+        let transposition = 0;
+        let velocity = 100;
+        let sustainActive = true; // Sustain sempre ativo por padrão
+        let shiftToggle = false; // Toggle mode for Shift (activated with Enter)
+        const activeNotes = new Map(); // Track active notes for proper note-off
+
+        // Note names for display
+        const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+        // 61-key mapping following Virtual Piano layout
+        // Starting from C2 (MIDI note 36) to C7 (MIDI note 96)
+        // Pattern: White keys and black keys in chromatic order
+        // Format: { key: semitoneOffset } where offset 0 = C2 (MIDI 36)
+        
+        const keyMapping = {
+            // Octave 1 (C2-B2): Numbers row
+            '1': 0,   // C2
+            '!': 1,   // C#2
+            '2': 2,   // D2
+            '@': 3,   // D#2
+            '3': 4,   // E2
+            '#': 5,   // E# = F2 (nota preta inexistente, sobe 1 semitom)
+            '4': 5,   // F2
+            '$': 6,   // F#2
+            '5': 7,   // G2
+            '%': 8,   // G#2
+            '6': 9,   // A2
+            '^': 10,  // A#2
+            '7': 11,  // B2
+            '&': 12,  // B# = C3 (nota preta inexistente, sobe 1 semitom)
+            
+            // Octave 2 (C3-B3): 8-0 and q-r
+            '8': 12,  // C3
+            '*': 13,  // C#3
+            '9': 14,  // D3
+            '(': 15,  // D#3
+            '0': 16,  // E3
+            ')': 17,  // E# = F3 (nota preta inexistente, sobe 1 semitom)
+            'q': 17,  // F3
+            'Q': 18,  // F#3
+            'w': 19,  // G3
+            'W': 20,  // G#3
+            'e': 21,  // A3
+            'E': 22,  // A#3
+            'r': 23,  // B3
+            'R': 24,  // B# = C4 (nota preta inexistente, sobe 1 semitom)
+            
+            // Octave 3 (C4-B4): t-a (Middle C area)
+            't': 24,  // C4 (Middle C)
+            'T': 25,  // C#4
+            'y': 26,  // D4
+            'Y': 27,  // D#4
+            'u': 28,  // E4
+            'U': 29,  // E# = F4 (nota preta inexistente, sobe 1 semitom)
+            'i': 29,  // F4
+            'I': 30,  // F#4
+            'o': 31,  // G4
+            'O': 32,  // G#4
+            'p': 33,  // A4
+            'P': 34,  // A#4
+            'a': 35,  // B4
+            'A': 36,  // B# = C5 (nota preta inexistente, sobe 1 semitom)
+            
+            // Octave 4 (C5-B5): s-k
+            's': 36,  // C5
+            'S': 37,  // C#5
+            'd': 38,  // D5
+            'D': 39,  // D#5
+            'f': 40,  // E5
+            'F': 41,  // E# = F5 (nota preta inexistente, sobe 1 semitom)
+            'g': 41,  // F5
+            'G': 42,  // F#5
+            'h': 43,  // G5
+            'H': 44,  // G#5
+            'j': 45,  // A5
+            'J': 46,  // A#5
+            'k': 47,  // B5
+            'K': 48,  // B# = C6 (nota preta inexistente, sobe 1 semitom)
+            
+            // Octave 5 (C6-C7): l-m
+            'l': 48,  // C6
+            'L': 49,  // C#6
+            'z': 50,  // D6
+            'Z': 51,  // D#6
+            'x': 52,  // E6
+            'X': 53,  // E# = F6 (nota preta inexistente, sobe 1 semitom)
+            'c': 53,  // F6
+            'C': 54,  // F#6
+            'v': 55,  // G6
+            'V': 56,  // G#6
+            'b': 57,  // A6
+            'B': 58,  // A#6
+            'n': 59,  // B6
+            'N': 60,  // B# = C7 (nota preta inexistente, sobe 1 semitom)
+            'm': 60,  // C7 (61st key)
+            'M': 61,  // C#7 (bônus - 62ª tecla)
+        };
+
+        // Base MIDI note (C2 = 36)
+        const BASE_NOTE = 36;
+
+        // DOM Elements
+        const midiStatus = document.getElementById('midiStatus');
+        const midiStatusText = document.getElementById('midiStatusText');
+        const midiPortSelect = document.getElementById('midiPortSelect');
+        const transposeValue = document.getElementById('transposeValue');
+        const transposeUp = document.getElementById('transposeUp');
+        const transposeDown = document.getElementById('transposeDown');
+        const velocitySlider = document.getElementById('velocitySlider');
+        const velocityValueDisplay = document.getElementById('velocityValue');
+        const currentNoteDisplay = document.getElementById('currentNote');
+        const currentMidiNoteDisplay = document.getElementById('currentMidiNote');
+        const activityLog = document.getElementById('activityLog');
+        const pianoKeyboard = document.getElementById('pianoKeyboard');
+        const sustainIndicator = document.getElementById('sustainIndicator');
+        const sustainStatus = document.getElementById('sustainStatus');
+        const sustainDot = document.getElementById('sustainDot');
+        const shiftToggleIndicator = document.getElementById('shiftToggleIndicator');
+        const shiftToggleStatus = document.getElementById('shiftToggleStatus');
+        const shiftToggleDot = document.getElementById('shiftToggleDot');
+
+        // ============================================
+        // Logging Function
+        // ============================================
+        function log(message, type = 'info') {
+            const time = new Date().toLocaleTimeString();
+            const colors = {
+                info: 'text-gray-400',
+                success: 'text-green-400',
+                error: 'text-red-400',
+                note: 'text-blue-400'
+            };
+            const entry = document.createElement('p');
+            entry.className = colors[type] || colors.info;
+            entry.textContent = `[${time}] ${message}`;
+            activityLog.appendChild(entry);
+            activityLog.scrollTop = activityLog.scrollHeight;
+        }
+
+        // ============================================
+        // MIDI Initialization
+        // ============================================
+        async function initMIDI() {
+            try {
+                if (!navigator.requestMIDIAccess) {
+                    throw new Error('Web MIDI API dont gave support on your navigator');
+                }
+
+                midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+                log('Web MIDI API started!', 'success');
+                
+                updateMIDIPorts();
+                
+                // Listen for device changes
+                midiAccess.onstatechange = () => {
+                    log('MIDI Port Changed', 'info');
+                    updateMIDIPorts();
+                };
+
+            } catch (error) {
+                log(`Erro MIDI: ${error.message}`, 'error');
+                midiStatus.className = 'status-dot bg-red-500';
+                midiStatusText.textContent = 'Error: ' + error.message;
+            }
+        }
+
+        function updateMIDIPorts() {
+            midiPortSelect.innerHTML = '<option value="">Chose a port...</option>';
+            
+            const outputs = midiAccess.outputs.values();
+            let portCount = 0;
+            
+            for (let output of outputs) {
+                const option = document.createElement('option');
+                option.value = output.id;
+                option.textContent = output.name;
+                midiPortSelect.appendChild(option);
+                portCount++;
+                log(`Found Port: ${output.name}`, 'info');
+            }
+
+            if (portCount === 0) {
+                log('MIDI port not found. Download loopMIDI or LoopBe!', 'error');
+            }
+        }
+
+        midiPortSelect.addEventListener('change', (e) => {
+            if (e.target.value) {
+                midiOutput = midiAccess.outputs.get(e.target.value);
+                midiStatus.className = 'status-dot bg-green-500';
+                midiStatusText.textContent = 'Conectado: ' + midiOutput.name;
+                log(`Connected to: ${midiOutput.name}`, 'success');
+                
+                // Ativar sustain automaticamente ao conectar
+                activateSustainOnConnect();
+            } else {
+                midiOutput = null;
+                midiStatus.className = 'status-dot bg-red-500';
+                midiStatusText.textContent = 'Disconnected';
+                sustainActive = true; // Reset state
+                updateSustainDisplay();
+            }
+        });
+
+        // ============================================
+        // MIDI Message Functions
+        // ============================================
+        function sendNoteOn(note, vel) {
+            if (!midiOutput) return;
+            
+            const midiNote = note + transposition;
+            if (midiNote < 0 || midiNote > 127) return;
+            
+            // Note On: 0x90 = channel 1, note, velocity
+            midiOutput.send([0x90, midiNote, vel]);
+            
+            const noteName = noteNames[midiNote % 12] + Math.floor(midiNote / 12 - 1);
+            currentNoteDisplay.textContent = noteName;
+            currentMidiNoteDisplay.textContent = midiNote;
+            
+            log(`Note ON: ${noteName} (MIDI ${midiNote})`, 'note');
+        }
+
+        function sendNoteOff(note) {
+            if (!midiOutput) return;
+            
+            const midiNote = note + transposition;
+            if (midiNote < 0 || midiNote > 127) return;
+            
+            // Note Off: 0x80 = channel 1, note, velocity 0
+            midiOutput.send([0x80, midiNote, 0]);
+        }
+
+        // ============================================
+        // Sustain Pedal Control (CC64)
+        // ============================================
+        function sendSustain(on) {
+            if (!midiOutput) return;
+            
+            // CC64 (Sustain Pedal): 0xB0 = Control Change channel 1
+            // Value: 127 = on, 0 = off
+            const value = on ? 127 : 0;
+            midiOutput.send([0xB0, 64, value]);
+            
+            sustainActive = on;
+            updateSustainDisplay();
+            
+            log(`Sustain Pedal: ${on ? 'ON (127)' : 'OFF (0)'}`, on ? 'success' : 'info');
+        }
+
+        function updateSustainDisplay() {
+            if (sustainActive) {
+                sustainIndicator.className = 'bg-green-500/20 border-2 border-green-500 rounded-xl px-8 py-4 flex items-center gap-4 transition-all duration-150';
+                sustainStatus.textContent = 'Enabled';
+                sustainStatus.className = 'text-xl font-bold text-green-400';
+                sustainDot.className = 'w-4 h-4 rounded-full bg-green-500 animate-pulse';
+            } else {
+                sustainIndicator.className = 'bg-red-500/20 border-2 border-red-500 rounded-xl px-8 py-4 flex items-center gap-4 transition-all duration-150';
+                sustainStatus.textContent = 'Disabled';
+                sustainStatus.className = 'text-xl font-bold text-red-400';
+                sustainDot.className = 'w-4 h-4 rounded-full bg-red-500';
+            }
+        }
+
+        // Ativar sustain automaticamente quando conectar à porta MIDI
+        function activateSustainOnConnect() {
+            if (midiOutput) {
+                setTimeout(() => {
+                    sendSustain(true);
+                    log('Sustain auto enabled', 'success');
+                }, 100);
+            }
+        }
+
+        // ============================================
+        // Shift Toggle Control (Enter key)
+        // ============================================
+        function toggleShiftMode() {
+            shiftToggle = !shiftToggle;
+            updateShiftToggleDisplay();
+            log(`Shift Mode (Sharp): ${shiftToggle ? 'Enabled' : 'Disabled'}`, shiftToggle ? 'success' : 'info');
+        }
+
+        function updateShiftToggleDisplay() {
+            if (shiftToggle) {
+                shiftToggleIndicator.className = 'ml-4 bg-purple-500/20 border-2 border-purple-500 rounded-xl px-6 py-4 flex items-center gap-4 transition-all duration-150';
+                shiftToggleStatus.textContent = 'Enabled';
+                shiftToggleStatus.className = 'text-xl font-bold text-purple-400';
+                shiftToggleDot.className = 'w-4 h-4 rounded-full bg-purple-500 animate-pulse';
+            } else {
+                shiftToggleIndicator.className = 'ml-4 bg-gray-500/20 border-2 border-gray-500 rounded-xl px-6 py-4 flex items-center gap-4 transition-all duration-150';
+                shiftToggleStatus.textContent = 'Disabled';
+                shiftToggleStatus.className = 'text-xl font-bold text-gray-400';
+                shiftToggleDot.className = 'w-4 h-4 rounded-full bg-gray-500';
+            }
+        }
+
+        // ============================================
+        // Visual Piano Generation
+        // ============================================
+        function generatePianoKeyboard() {
+            pianoKeyboard.innerHTML = '';
+            
+            // Generate 61 keys (5 octaves from C2 to C7)
+            const totalKeys = 61;
+            let whiteKeyIndex = 0;
+            
+            // Create container for proper key positioning
+            const keysContainer = document.createElement('div');
+            keysContainer.className = 'relative flex';
+            keysContainer.style.height = '180px';
+            
+            // Pattern of white and black keys in an octave
+            // W = white, B = black (position relative to white key)
+            // C, C#, D, D#, E, F, F#, G, G#, A, A#, B
+            const keyPattern = [
+                { type: 'white', note: 'C' },
+                { type: 'black', note: 'C#' },
+                { type: 'white', note: 'D' },
+                { type: 'black', note: 'D#' },
+                { type: 'white', note: 'E' },
+                { type: 'white', note: 'F' },
+                { type: 'black', note: 'F#' },
+                { type: 'white', note: 'G' },
+                { type: 'black', note: 'G#' },
+                { type: 'white', note: 'A' },
+                { type: 'black', note: 'A#' },
+                { type: 'white', note: 'B' },
+            ];
+
+            // Find keyboard key for a given semitone
+            function findKeyForSemitone(semitone) {
+                for (let [key, value] of Object.entries(keyMapping)) {
+                    if (value === semitone) return key;
+                }
+                return '';
+            }
+
+            // Generate keys
+            const whiteKeys = [];
+            const blackKeys = [];
+            
+            for (let i = 0; i < totalKeys; i++) {
+                const patternIndex = i % 12;
+                const octave = Math.floor(i / 12) + 2;
+                const keyInfo = keyPattern[patternIndex];
+                const midiNote = BASE_NOTE + i;
+                const keyChar = findKeyForSemitone(i);
+                
+                const keyElement = document.createElement('div');
+                keyElement.dataset.semitone = i;
+                keyElement.dataset.midiNote = midiNote;
+                
+                if (keyInfo.type === 'white') {
+                    keyElement.className = 'white-key relative flex flex-col justify-end items-center pb-2';
+                    keyElement.style.width = '36px';
+                    keyElement.style.height = '160px';
+                    keyElement.style.marginRight = '2px';
+                    keyElement.style.zIndex = '1';
+                    
+                    keyElement.innerHTML = `
+                        <span class="key-label text-gray-600">${keyChar}</span>
+                        <span class="key-label text-gray-400 text-[8px]">${keyInfo.note}${octave}</span>
+                    `;
+                    whiteKeys.push(keyElement);
+                } else {
+                    keyElement.className = 'black-key absolute flex flex-col justify-end items-center pb-1';
+                    keyElement.style.width = '24px';
+                    keyElement.style.height = '100px';
+                    keyElement.style.zIndex = '2';
+                    
+                    keyElement.innerHTML = `
+                        <span class="key-label text-gray-400 text-[8px]">${keyChar}</span>
+                    `;
+                    blackKeys.push({ element: keyElement, afterWhiteKey: whiteKeys.length - 1 });
+                }
+            }
+
+            // Add white keys first
+            whiteKeys.forEach((key, index) => {
+                key.style.left = (index * 38) + 'px';
+                keysContainer.appendChild(key);
+            });
+
+            // Position black keys
+            blackKeys.forEach(({ element, afterWhiteKey }) => {
+                element.style.left = ((afterWhiteKey + 1) * 38 - 14) + 'px';
+                keysContainer.appendChild(element);
+            });
+
+            keysContainer.style.width = (whiteKeys.length * 38) + 'px';
+            pianoKeyboard.appendChild(keysContainer);
+        }
+
+        // ============================================
+        // Keyboard Event Handlers
+        // ============================================
+        function handleKeyDown(e) {
+            // Ignore if in input field
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+            
+            // Handle transposition with arrow keys
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                changeTransposition(1);
+                return;
+            }
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                changeTransposition(-1);
+                return;
+            }
+            
+            // Handle sustain with spacebar (hold to disable)
+            if (e.key === ' ' || e.code === 'Space') {
+                e.preventDefault();
+                if (sustainActive) {
+                    sendSustain(false);
+                }
+                return;
+            }
+            
+            // Handle Shift Toggle with Enter key
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                toggleShiftMode();
+                return;
+            }
+
+            // Get the actual character
+            let key = e.key;
+            
+            // Determine if shift is active (real Shift key OR toggle mode)
+            const isShiftActive = e.shiftKey || shiftToggle;
+            
+            // Handle special shift characters for number row
+            if (isShiftActive) {
+                const shiftMap = {
+                    '1': '!', '2': '@', '3': '#', '4': '$', '5': '%',
+                    '6': '^', '7': '&', '8': '*', '9': '(', '0': ')'
+                };
+                if (shiftMap[e.key]) {
+                    key = shiftMap[e.key];
+                } else if (e.key.length === 1 && e.key.match(/[a-z]/i)) {
+                    // For letters, convert to uppercase when shift toggle is active
+                    key = e.key.toUpperCase();
+                }
+            }
+
+            // Check if this key is mapped
+            if (keyMapping.hasOwnProperty(key) && !activeNotes.has(key)) {
+                e.preventDefault();
+                
+                const semitone = keyMapping[key];
+                const midiNote = BASE_NOTE + semitone;
+                
+                activeNotes.set(key, midiNote);
+                sendNoteOn(midiNote, velocity);
+                
+                // Visual feedback
+                highlightKey(semitone, true);
+            }
+        }
+
+        function handleKeyUp(e) {
+            // Handle sustain release (spacebar)
+            if (e.key === ' ' || e.code === 'Space') {
+                e.preventDefault();
+                if (!sustainActive) {
+                    sendSustain(true);
+                }
+                return;
+            }
+            
+            // Ignore Enter key release
+            if (e.key === 'Enter') {
+                return;
+            }
+            
+            let key = e.key;
+            
+            // Handle special shift characters
+            const shiftMap = {
+                '1': '!', '2': '@', '3': '#', '4': '$', '5': '%',
+                '6': '^', '7': '&', '8': '*', '9': '(', '0': ')'
+            };
+            
+            // Check both the key and its shifted version (including toggle mode)
+            const keysToCheck = [key];
+            if (shiftMap[key]) keysToCheck.push(shiftMap[key]);
+            if (key.toLowerCase() !== key) keysToCheck.push(key.toLowerCase());
+            if (key.toUpperCase() !== key) keysToCheck.push(key.toUpperCase());
+
+            keysToCheck.forEach(k => {
+                if (activeNotes.has(k)) {
+                    const midiNote = activeNotes.get(k);
+                    activeNotes.delete(k);
+                    sendNoteOff(midiNote);
+                    
+                    // Visual feedback
+                    if (keyMapping.hasOwnProperty(k)) {
+                        highlightKey(keyMapping[k], false);
+                    }
+                }
+            });
+        }
+
+        function highlightKey(semitone, active) {
+            const keyElement = document.querySelector(`[data-semitone="${semitone}"]`);
+            if (keyElement) {
+                if (active) {
+                    keyElement.classList.add('active');
+                } else {
+                    keyElement.classList.remove('active');
+                }
+            }
+        }
+
+        // ============================================
+        // Transposition Control
+        // ============================================
+        function changeTransposition(delta) {
+            transposition = Math.max(-24, Math.min(24, transposition + delta));
+            transposeValue.textContent = transposition > 0 ? '+' + transposition : transposition;
+            
+            if (transposition > 0) {
+                transposeValue.className = 'flex-1 bg-gray-900 rounded-lg p-3 text-center text-2xl font-bold text-green-400';
+            } else if (transposition < 0) {
+                transposeValue.className = 'flex-1 bg-gray-900 rounded-lg p-3 text-center text-2xl font-bold text-red-400';
+            } else {
+                transposeValue.className = 'flex-1 bg-gray-900 rounded-lg p-3 text-center text-2xl font-bold text-gray-400';
+            }
+            
+            log(`Transposição: ${transposition > 0 ? '+' : ''}${transposition} semitons`, 'info');
+        }
+
+        transposeUp.addEventListener('click', () => changeTransposition(1));
+        transposeDown.addEventListener('click', () => changeTransposition(-1));
+
+        // ============================================
+        // Velocity Control
+        // ============================================
+        velocitySlider.addEventListener('input', (e) => {
+            velocity = parseInt(e.target.value);
+            velocityValueDisplay.textContent = velocity;
+        });
+
+        // ============================================
+        // Mouse/Touch Piano Interaction
+        // ============================================
+        function setupPianoInteraction() {
+            const keys = document.querySelectorAll('.white-key, .black-key');
+            
+            keys.forEach(key => {
+                key.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    const semitone = parseInt(key.dataset.semitone);
+                    const midiNote = BASE_NOTE + semitone;
+                    
+                    sendNoteOn(midiNote, velocity);
+                    key.classList.add('active');
+                    
+                    const handleMouseUp = () => {
+                        sendNoteOff(midiNote);
+                        key.classList.remove('active');
+                        document.removeEventListener('mouseup', handleMouseUp);
+                    };
+                    document.addEventListener('mouseup', handleMouseUp);
+                });
+            });
+        }
+
+        // ============================================
+        // Initialization
+        // ============================================
+        document.addEventListener('keydown', handleKeyDown);
+        document.addEventListener('keyup', handleKeyUp);
+
+        // Prevent default for special keys
+        document.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
+                if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'SELECT') {
+                    e.preventDefault();
+                }
+            }
+        });
+
+        // Initialize
+        generatePianoKeyboard();
+        setupPianoInteraction();
+        initMIDI();
+
+        log('Loaded 61 Keys QWERTY System!', 'success');
+        log('You can use your QWERTY to play. ↑↓ to transpose.', 'info');
+        log('🎹 Sustain Always Enabled. Hold Space to disable.', 'success');
+        log('⬆️ Press ENTER to enable/disable shift mode (sharp).', 'info');
+    </script>
+</body>
+</html>
